@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import LectorCamara from "@/components/LectorCamara";
 import { NOMBRE_TIPO } from "@/lib/items";
 import {
   buscarItem,
@@ -41,6 +42,7 @@ export default function Conteo() {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ultimos, setUltimos] = useState<ConteoReciente[]>([]);
+  const [camaraAbierta, setCamaraAbierta] = useState(false);
 
   const campoCodigo = useRef<HTMLInputElement>(null);
   const campoCantidad = useRef<HTMLInputElement>(null);
@@ -65,15 +67,25 @@ export default function Conteo() {
     }
   }
 
-  async function alBuscar(evento: React.FormEvent) {
+  function alBuscar(evento: React.FormEvent) {
     evento.preventDefault();
-    if (ocupado) return;
+    buscar(codigo);
+  }
+
+  function alLeerConCamara(codigoLeido: string) {
+    setCamaraAbierta(false);
+    setCodigo(codigoLeido);
+    buscar(codigoLeido);
+  }
+
+  async function buscar(codigoABuscar: string) {
+    if (ocupado || !codigoABuscar.trim()) return;
     setError(null);
     setAviso(null);
     setItem(null);
     setOcupado(true);
 
-    const respuesta = await buscarItem(codigo).catch(() => null);
+    const respuesta = await buscarItem(codigoABuscar).catch(() => null);
     setOcupado(false);
 
     if (!respuesta) {
@@ -203,7 +215,22 @@ export default function Conteo() {
             Buscar
           </button>
         </div>
+        <button
+          type="button"
+          onClick={() => setCamaraAbierta(true)}
+          disabled={ocupado}
+          className={`${estiloBoton} min-h-16 bg-zinc-800 text-xl hover:bg-zinc-700 dark:bg-zinc-700 dark:hover:bg-zinc-600`}
+        >
+          📷 Escanear con la cámara
+        </button>
       </form>
+
+      {camaraAbierta && (
+        <LectorCamara
+          onLeido={alLeerConCamara}
+          onCerrar={() => setCamaraAbierta(false)}
+        />
+      )}
 
       {error && (
         <div

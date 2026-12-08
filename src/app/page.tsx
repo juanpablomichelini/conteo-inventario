@@ -63,6 +63,13 @@ export default function Inicio() {
           );
         })}
       </nav>
+
+      <Link
+        href="/etiquetas"
+        className="text-center text-zinc-600 underline dark:text-zinc-400"
+      >
+        Ver e imprimir etiquetas QR de los ítems
+      </Link>
     </main>
   );
 }
