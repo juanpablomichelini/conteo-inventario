@@ -2,6 +2,8 @@
 
 App web para hacer el **inventario físico desde el celular**: se escanea el código de barras o QR de cada ítem (o se escribe), se carga la cantidad, y la app compara lo contado con el stock del sistema y marca qué hay que recontar.
 
+**Demo:** https://conteo-inventario-nine.vercel.app (abrila desde el celular para probar el escaneo con la cámara; las etiquetas QR para escanear están en `/etiquetas`).
+
 > Todos los datos del proyecto (ítems, códigos, ubicaciones, stocks y conteos) son **inventados**.
 
 ## El problema
