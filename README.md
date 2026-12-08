@@ -1,36 +1,131 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Conteo de inventario
 
-## Getting Started
+App web para hacer el **inventario físico desde el celular**: se escanea el código de barras o QR de cada ítem (o se escribe), se carga la cantidad, y la app compara lo contado con el stock del sistema y marca qué hay que recontar.
 
-First, run the development server:
+> Todos los datos del proyecto (ítems, códigos, ubicaciones, stocks y conteos) son **inventados**.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## El problema
+
+En muchas plantas industriales el inventario anual se hace con **planillas en papel**: un equipo cuenta, anota a mano, y después alguien pasa todo a una planilla de cálculo para compararlo con el sistema. Eso implica:
+
+- doble trabajo (contar y después transcribir),
+- errores de transcripción y de lectura de códigos,
+- diferencias que aparecen recién días después, cuando ya es tarde para recontar.
+
+Esta app reemplaza la planilla en papel: el conteo queda registrado en el momento, con quién contó, dónde y a qué hora, y las diferencias se ven en vivo.
+
+## Qué hace
+
+| Pantalla | Para qué sirve |
+|---|---|
+| **Carga de ítems** | Sube el listado desde un Excel (código, descripción, tipo, unidad, ubicación, stock del sistema). Muestra una vista previa y avisa en qué fila del Excel hay errores antes de guardar. Si se vuelve a subir, actualiza los ítems existentes en lugar de duplicarlos. |
+| **Conteo** (celular) | Escanea el código con la cámara o se escribe, muestra el ítem y cuánto se contó hasta ahora, y guarda la cantidad. Botones grandes, teclado numérico y el cursor salta solo al siguiente campo. También funciona con lectoras de código de barras USB/Bluetooth. |
+| **Diferencias** | Tabla con stock del sistema, cantidad contada, diferencia y diferencia %. Marca para **reconteo** lo que supere un % configurable (5% por defecto). Resumen y filtros: todos, para reconteo, sin contar. |
+| **Exportar** | Descarga un Excel con tres hojas: resumen, diferencias por ítem y el detalle de cada conteo (para auditoría). |
+| **Etiquetas QR** | Genera un QR por ítem, listo para imprimir y pegar en racks o cajas. |
+
+Tipos de ítem: materia prima, en proceso y producto terminado.
+
+## Decisiones de diseño
+
+- **"Sin contar" no es lo mismo que "contado en cero".** Un ítem que nadie contó todavía no se trata como faltante: se muestra aparte, para que la diferencia refleje solo lo que realmente se contó.
+- **Un ítem puede contarse varias veces.** Si la misma pieza está en dos ubicaciones, cada conteo se guarda por separado (con su ubicación) y la diferencia usa la suma.
+- **La base de datos no es accesible desde el navegador.** Toda la lectura y escritura pasa por el servidor de la app (Server Actions de Next.js), que usa una llave secreta que nunca llega al celular. Las tablas tienen Row Level Security activado sin políticas públicas.
+- **Se valida dos veces.** La app revisa los datos en pantalla para dar avisos claros, y el servidor los vuelve a revisar antes de guardar (nunca se confía en lo que manda el navegador). La base, además, tiene sus propias restricciones (códigos únicos, cantidades no negativas).
+- **Pensada para inventarios grandes.** El Excel se guarda en tandas de 500 ítems y las lecturas se paginan (Supabase entrega hasta 1000 filas por consulta), para que nada quede cortado sin aviso.
+- **Formato local.** Acepta coma decimal (`1975,5`) y muestra números y horas con formato argentino.
+
+## Tecnologías
+
+- [Next.js](https://nextjs.org) 16 (App Router, Server Actions) con TypeScript
+- [Tailwind CSS](https://tailwindcss.com) para el diseño responsive
+- [Supabase](https://supabase.com) (PostgreSQL) como base de datos
+- [SheetJS](https://sheetjs.com) para leer y escribir Excel
+- [ZXing](https://github.com/zxing-js/library) para leer códigos de barras/QR con la cámara y generar los QR
+- [Vercel](https://vercel.com) para publicar la app
+
+## Estructura
+
+```
+src/
+├── app/
+│   ├── page.tsx              Inicio
+│   ├── carga/                Carga de ítems desde Excel (+ acción de servidor)
+│   ├── conteo/               Conteo con cámara o teclado (+ acciones de servidor)
+│   ├── diferencias/          Tabla de diferencias
+│   ├── exportar/             Descarga del Excel
+│   └── etiquetas/            Etiquetas QR imprimibles
+├── components/               Lector de cámara, QR, campo de umbral
+└── lib/
+    ├── items.ts              Tipos y validación de ítems (Excel)
+    ├── diferencias.ts        Cálculo de diferencias y reconteo
+    ├── resultados.ts         Lectura paginada de ítems y conteos (servidor)
+    ├── exportarExcel.ts      Armado del Excel de resultados
+    └── supabase-servidor.ts  Conexión a Supabase (solo servidor)
+supabase/esquema.sql          Tablas, restricciones y permisos
+scripts/                      Generador del Excel de ejemplo
+public/ejemplo-items.xlsx     Excel de ejemplo con 24 ítems inventados
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Cómo correrlo en tu compu
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Requisitos:** [Node.js](https://nodejs.org) 20 o más nuevo y una cuenta gratuita de [Supabase](https://supabase.com).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Cloná el repositorio e instalá las dependencias:
 
-## Learn More
+   ```bash
+   git clone <url-del-repositorio>
+   cd conteo-inventario
+   npm install
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+2. En Supabase, creá un proyecto y ejecutá el contenido de [`supabase/esquema.sql`](supabase/esquema.sql) en **SQL Editor**.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+3. Copiá `.env.example` como `.env.local` y completá:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   - `SUPABASE_URL`: la URL del proyecto (*Project Settings → Data API*).
+   - `SUPABASE_SECRET_KEY`: una llave secreta (*Project Settings → API Keys → Secret keys*). **No la compartas ni la subas a GitHub.**
 
-## Deploy on Vercel
+4. Levantá la app:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   ```bash
+   npm run dev
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   y abrí [http://localhost:3000](http://localhost:3000). En **Carga de ítems** podés descargar y subir el Excel de ejemplo.
+
+### Probar la cámara desde el celular
+
+Los navegadores solo permiten usar la cámara en conexiones seguras (https). Para probar en la red local:
+
+1. Generá un certificado de desarrollo (reemplazá la IP por la de tu compu):
+
+   ```bash
+   mkdir certificados
+   openssl req -x509 -newkey rsa:2048 -nodes -days 30 \
+     -keyout certificados/clave.pem -out certificados/cert.pem \
+     -subj "/CN=conteo-inventario" \
+     -addext "subjectAltName=IP:192.168.0.10,DNS:localhost"
+   ```
+
+2. Agregá `IP_LOCAL=192.168.0.10` a `.env.local` y corré `npm run dev:celular`.
+3. Desde el celular (en la misma red WiFi) abrí `https://192.168.0.10:3000` y aceptá el aviso de certificado.
+
+### Otros comandos
+
+| Comando | Qué hace |
+|---|---|
+| `npm run build` | Compila la app para producción |
+| `npm run lint` | Revisa el estilo del código |
+| `npm run generar-ejemplo` | Regenera `public/ejemplo-items.xlsx` con datos inventados |
+
+## Próximos pasos
+
+- Equipos de conteo asignados por zona.
+- Avance del inventario en tiempo real.
+- Doble conteo a ciegas (dos personas cuentan sin ver el resultado de la otra).
+- Inicio de sesión para identificar a cada contador.
+
+## Autor
+
+Juan Michelini — estudiante de Ingeniería Industrial.
