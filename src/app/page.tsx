@@ -1,7 +1,10 @@
+import Link from "next/link";
+
 const pantallas = [
   {
     titulo: "Carga de ítems",
     detalle: "Subir el listado desde un Excel",
+    href: "/carga",
   },
   {
     titulo: "Conteo",
@@ -17,6 +20,9 @@ const pantallas = [
   },
 ];
 
+const estiloTarjeta =
+  "flex min-h-20 flex-col justify-center rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900";
+
 export default function Inicio() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-10 font-sans">
@@ -30,18 +36,31 @@ export default function Inicio() {
       </header>
 
       <nav className="flex flex-col gap-4">
-        {pantallas.map((pantalla) => (
-          <div
-            key={pantalla.titulo}
-            className="flex min-h-20 flex-col justify-center rounded-2xl border border-zinc-200 bg-white px-5 py-4 opacity-60 dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <span className="text-xl font-semibold">{pantalla.titulo}</span>
-            <span className="text-zinc-600 dark:text-zinc-400">
-              {pantalla.detalle}
-            </span>
-            <span className="mt-1 text-sm text-zinc-500">Próximamente</span>
-          </div>
-        ))}
+        {pantallas.map((pantalla) => {
+          const contenido = (
+            <>
+              <span className="text-xl font-semibold">{pantalla.titulo}</span>
+              <span className="text-zinc-600 dark:text-zinc-400">
+                {pantalla.detalle}
+              </span>
+            </>
+          );
+
+          return pantalla.href ? (
+            <Link
+              key={pantalla.titulo}
+              href={pantalla.href}
+              className={`${estiloTarjeta} hover:border-blue-500 active:bg-zinc-100 dark:active:bg-zinc-800`}
+            >
+              {contenido}
+            </Link>
+          ) : (
+            <div key={pantalla.titulo} className={`${estiloTarjeta} opacity-60`}>
+              {contenido}
+              <span className="mt-1 text-sm text-zinc-500">Próximamente</span>
+            </div>
+          );
+        })}
       </nav>
     </main>
   );
