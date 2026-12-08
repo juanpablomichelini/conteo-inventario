@@ -14,10 +14,12 @@ const pantallas = [
   {
     titulo: "Diferencias",
     detalle: "Comparar lo contado con el stock del sistema",
+    href: "/diferencias",
   },
   {
     titulo: "Exportar",
     detalle: "Descargar el resultado en Excel",
+    href: "/exportar",
   },
 ];
 

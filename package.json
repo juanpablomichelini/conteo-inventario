@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:celular": "next dev --experimental-https --experimental-https-key certificados/clave.pem --experimental-https-cert certificados/cert.pem",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

@@ -34,6 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# certificados https de desarrollo (npm run dev:celular)
+/certificados
+
 # vercel
 .vercel
 
