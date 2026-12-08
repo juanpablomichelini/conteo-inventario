@@ -8,6 +8,15 @@ import {
   type ResultadoValidacion,
   type TipoItem,
 } from "@/lib/items";
+import { guardarItems } from "./acciones";
+
+const ITEMS_POR_ENVIO = 500;
+
+type EstadoGuardado =
+  | { fase: "inicial" }
+  | { fase: "guardando"; enviados: number; total: number }
+  | { fase: "listo"; guardados: number; totalEnBase: number }
+  | { fase: "error"; mensaje: string };
 
 const formatoNumero = new Intl.NumberFormat("es-AR", {
   maximumFractionDigits: 3,
@@ -18,6 +27,35 @@ export default function CargaDeItems() {
   const [resultado, setResultado] = useState<ResultadoValidacion | null>(null);
   const [errorLectura, setErrorLectura] = useState<string | null>(null);
   const [leyendo, setLeyendo] = useState(false);
+  const [guardado, setGuardado] = useState<EstadoGuardado>({ fase: "inicial" });
+
+  async function alGuardar() {
+    if (!resultado) return;
+    const items = resultado.items;
+    let totalEnBase = 0;
+
+    try {
+      for (let desde = 0; desde < items.length; desde += ITEMS_POR_ENVIO) {
+        setGuardado({ fase: "guardando", enviados: desde, total: items.length });
+        const respuesta = await guardarItems(
+          items.slice(desde, desde + ITEMS_POR_ENVIO),
+        );
+        if (!respuesta.ok) {
+          setGuardado({ fase: "error", mensaje: respuesta.error });
+          return;
+        }
+        totalEnBase = respuesta.totalEnBase;
+      }
+    } catch {
+      setGuardado({
+        fase: "error",
+        mensaje: "Se cortó la conexión mientras se guardaba. Probá de nuevo.",
+      });
+      return;
+    }
+
+    setGuardado({ fase: "listo", guardados: items.length, totalEnBase });
+  }
 
   async function alElegirArchivo(evento: React.ChangeEvent<HTMLInputElement>) {
     const archivo = evento.target.files?.[0];
@@ -27,6 +65,7 @@ export default function CargaDeItems() {
     setNombreArchivo(archivo.name);
     setResultado(null);
     setErrorLectura(null);
+    setGuardado({ fase: "inicial" });
     setLeyendo(true);
 
     try {
@@ -170,15 +209,36 @@ export default function CargaDeItems() {
 
               <button
                 type="button"
-                disabled
-                className="min-h-16 rounded-2xl bg-green-600 px-6 text-lg font-semibold text-white disabled:opacity-50 sm:max-w-sm"
+                onClick={alGuardar}
+                disabled={
+                  guardado.fase === "guardando" || guardado.fase === "listo"
+                }
+                className="min-h-16 rounded-2xl bg-green-600 px-6 text-lg font-semibold text-white hover:bg-green-700 disabled:opacity-50 sm:max-w-sm"
               >
-                Guardar {resultado.items.length} ítems
+                {guardado.fase === "guardando"
+                  ? `Guardando… ${guardado.enviados} de ${guardado.total}`
+                  : `Guardar ${resultado.items.length} ítems`}
               </button>
-              <p className="text-sm text-zinc-500">
-                El guardado se activa cuando conectemos la base de datos (etapa
-                3).
-              </p>
+
+              {guardado.fase === "listo" && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-green-300 bg-green-50 px-4 py-3 text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200"
+                >
+                  Se guardaron <strong>{guardado.guardados}</strong> ítems. La
+                  base tiene ahora <strong>{guardado.totalEnBase}</strong> ítems
+                  en total.
+                </div>
+              )}
+
+              {guardado.fase === "error" && <Aviso>{guardado.mensaje}</Aviso>}
+
+              {resultado.errores.length > 0 && guardado.fase === "inicial" && (
+                <p className="text-sm text-zinc-500">
+                  Se guardan solo los ítems válidos. Las filas con error se
+                  ignoran.
+                </p>
+              )}
             </section>
           )}
         </>
