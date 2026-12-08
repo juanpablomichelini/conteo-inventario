@@ -23,3 +23,19 @@ alter table public.items enable row level security;
 -- Permisos: solo el rol del servidor (service_role, el de la llave secreta)
 -- puede leer y escribir. Los roles públicos (anon, authenticated) no tienen acceso.
 grant select, insert, update, delete on public.items to service_role;
+
+-- Conteos físicos hechos desde el celular.
+-- Un ítem puede tener varios conteos (por ejemplo, si está en dos ubicaciones).
+create table if not exists public.conteos (
+  id          bigint generated always as identity primary key,
+  item_id     bigint not null references public.items (id) on delete cascade,
+  cantidad    numeric(14, 3) not null check (cantidad >= 0),
+  ubicacion   text not null,
+  contado_por text not null,
+  contado_en  timestamptz not null default now()
+);
+
+create index if not exists conteos_item_id_idx on public.conteos (item_id);
+
+alter table public.conteos enable row level security;
+grant select, insert, update, delete on public.conteos to service_role;

@@ -9,6 +9,7 @@ const pantallas = [
   {
     titulo: "Conteo",
     detalle: "Escanear o escribir el código y cargar la cantidad",
+    href: "/conteo",
   },
   {
     titulo: "Diferencias",

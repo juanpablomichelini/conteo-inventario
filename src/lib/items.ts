@@ -72,7 +72,7 @@ function texto(valor: unknown): string {
 }
 
 /** Convierte "1.975,5", "1975,5" o 1975.5 en el número 1975.5. */
-function aNumero(valor: unknown): number | null {
+export function aNumero(valor: unknown): number | null {
   if (typeof valor === "number") return Number.isFinite(valor) ? valor : null;
   let t = texto(valor).replace(/\s/g, "");
   if (t === "") return null;
