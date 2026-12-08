@@ -1,0 +1,48 @@
+const pantallas = [
+  {
+    titulo: "Carga de ítems",
+    detalle: "Subir el listado desde un Excel",
+  },
+  {
+    titulo: "Conteo",
+    detalle: "Escanear o escribir el código y cargar la cantidad",
+  },
+  {
+    titulo: "Diferencias",
+    detalle: "Comparar lo contado con el stock del sistema",
+  },
+  {
+    titulo: "Exportar",
+    detalle: "Descargar el resultado en Excel",
+  },
+];
+
+export default function Inicio() {
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-10 font-sans">
+      <header className="flex flex-col gap-2">
+        <h1 className="text-3xl font-bold tracking-tight">
+          Conteo de inventario
+        </h1>
+        <p className="text-lg text-zinc-600 dark:text-zinc-400">
+          Contá el stock desde el celular y compará con el sistema.
+        </p>
+      </header>
+
+      <nav className="flex flex-col gap-4">
+        {pantallas.map((pantalla) => (
+          <div
+            key={pantalla.titulo}
+            className="flex min-h-20 flex-col justify-center rounded-2xl border border-zinc-200 bg-white px-5 py-4 opacity-60 dark:border-zinc-800 dark:bg-zinc-900"
+          >
+            <span className="text-xl font-semibold">{pantalla.titulo}</span>
+            <span className="text-zinc-600 dark:text-zinc-400">
+              {pantalla.detalle}
+            </span>
+            <span className="mt-1 text-sm text-zinc-500">Próximamente</span>
+          </div>
+        ))}
+      </nav>
+    </main>
+  );
+}
