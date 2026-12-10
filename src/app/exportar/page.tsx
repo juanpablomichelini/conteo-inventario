@@ -16,7 +16,8 @@ export default function Exportar() {
         <h1 className="text-3xl font-bold tracking-tight">Exportar</h1>
         <p className="text-zinc-600 dark:text-zinc-400">
           Descargá el resultado en un Excel con tres hojas: resumen,
-          diferencias por ítem y detalle de cada conteo.
+          diferencias por artículo y lote, y detalle de cada conteo (con
+          tarjeta, legajo, anulaciones y ubicación GPS).
         </p>
       </header>
 

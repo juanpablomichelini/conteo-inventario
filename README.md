@@ -1,10 +1,10 @@
 # Conteo de inventario
 
-App web para hacer el **inventario físico desde el celular**: se escanea el código de barras o QR de cada ítem (o se escribe), se carga la cantidad, y la app compara lo contado con el stock del sistema y marca qué hay que recontar.
+App web para hacer el **inventario físico desde el celular o la colectora** (Zebra, Honeywell): se escanea la etiqueta de cada pieza, se carga la cantidad en su tarjeta de inventario, y la app compara lo contado con el stock del sistema (por artículo y lote), marca qué hay que recontar y guarda dónde se escaneó cada pieza para encontrarla después.
 
 **Demo:** https://conteo-inventario-nine.vercel.app (abrila desde el celular para probar el escaneo con la cámara; las etiquetas QR para escanear están en `/etiquetas`).
 
-> Todos los datos del proyecto (ítems, códigos, ubicaciones, stocks y conteos) son **inventados**.
+> Todos los datos del proyecto (artículos, lotes, ubicaciones, stocks, legajos, coordenadas y conteos) son **inventados**.
 
 ## El problema
 
@@ -14,27 +14,30 @@ En muchas plantas industriales el inventario anual se hace con **planillas en pa
 - errores de transcripción y de lectura de códigos,
 - diferencias que aparecen recién días después, cuando ya es tarde para recontar.
 
-Esta app reemplaza la planilla en papel: el conteo queda registrado en el momento, con quién contó, dónde y a qué hora, y las diferencias se ven en vivo.
+Esta app reemplaza la planilla en papel: el conteo queda registrado en el momento, con la tarjeta, el legajo de quien contó, la hora y la posición GPS, y las diferencias se ven en vivo.
 
 ## Qué hace
 
 | Pantalla | Para qué sirve |
 |---|---|
-| **Carga de ítems** | Sube el listado desde un Excel (código, descripción, tipo, unidad, ubicación, stock del sistema). Muestra una vista previa y avisa en qué fila del Excel hay errores antes de guardar. Si se vuelve a subir, actualiza los ítems existentes en lugar de duplicarlos. |
-| **Conteo** (celular) | Escanea el código con la cámara o se escribe, muestra el ítem y cuánto se contó hasta ahora, y guarda la cantidad. Botones grandes, teclado numérico y el cursor salta solo al siguiente campo. También funciona con lectoras de código de barras USB/Bluetooth. |
-| **Diferencias** | Tabla con stock del sistema, cantidad contada, diferencia y diferencia %. Marca para **reconteo** lo que supere un % configurable (5% por defecto). Resumen y filtros: todos, para reconteo, sin contar. |
-| **Exportar** | Descarga un Excel con tres hojas: resumen, diferencias por ítem y el detalle de cada conteo (para auditoría). |
-| **Etiquetas QR** | Genera un QR por ítem, listo para imprimir y pegar en racks o cajas. |
-
-Tipos de ítem: materia prima, en proceso y producto terminado.
+| **Carga de stock** | Sube el stock del sistema desde Excel o CSV: **artículo + lote + cantidad** (descripción, unidad y ubicación son opcionales). Reconoce directamente las columnas del export del ERP (`Artículo`, `Nº Lote`, `Ctd Física`). Vista previa, aviso de filas con error, suma de filas repetidas y opción de reemplazar todo el stock anterior. |
+| **Conteo** (celular / colectora) | Legajo + **N° de tarjeta** + escaneo de la etiqueta. Si el QR trae el artículo y el lote pegados (como las etiquetas del ERP), la app **deduce los dos solos**; si no, muestra los lotes del artículo para elegir. Guarda cantidad, unidad, ubicación, observaciones, ID del dispositivo y **coordenadas GPS**. La tarjeta siguiente se sugiere sola. Funciona con la cámara o con el lector láser de la colectora (modo teclado). |
+| **Anulación** | Cada conteo se puede **anular** con motivo: queda registrado quién y cuándo lo anuló (no se borra). Una tarjeta anulada se puede volver a cargar. |
+| **Diferencias** | Por artículo + lote: stock del sistema, contado, diferencia, diferencia %, tarjetas y link 📍 al mapa del último escaneo. Marca para **reconteo** lo que supere un % configurable (5% por defecto) y muestra aparte lo que apareció en planta y **no está en el sistema**. Buscador y filtros para manejar decenas de miles de filas. |
+| **Exportar** | Excel con tres hojas: resumen, diferencias por artículo + lote y el detalle de cada conteo (tarjeta, legajo, anulaciones, GPS) para auditoría. |
+| **Etiquetas QR** | Genera etiquetas por artículo + lote (con el mismo formato de QR que el ERP), con buscador, listas para imprimir. |
 
 ## Decisiones de diseño
 
-- **"Sin contar" no es lo mismo que "contado en cero".** Un ítem que nadie contó todavía no se trata como faltante: se muestra aparte, para que la diferencia refleje solo lo que realmente se contó.
-- **Un ítem puede contarse varias veces.** Si la misma pieza está en dos ubicaciones, cada conteo se guarda por separado (con su ubicación) y la diferencia usa la suma.
+- **"Sin contar" no es lo mismo que "contado en cero".** Un artículo + lote que nadie contó todavía no se trata como faltante: se muestra aparte, para que la diferencia refleje solo lo que realmente se contó.
+- **Un artículo + lote puede contarse varias veces.** Si la misma pieza está en dos ubicaciones, cada tarjeta se guarda por separado y la diferencia usa la suma de las tarjetas activas.
+- **Una tarjeta, un conteo.** La base no deja cargar dos veces la misma tarjeta (salvo que la anterior esté anulada): evita conteos duplicados por error.
+- **Anular en vez de borrar.** Los conteos anulados quedan con motivo, legajo y fecha, para auditoría, y no suman en las diferencias.
+- **Lo que no está en el sistema también se cuenta.** Si aparece un artículo o lote que el ERP no tiene, se registra igual y se reporta aparte.
+- **GPS para encontrar las piezas.** Cada escaneo guarda la posición y su precisión en metros. Dentro de una nave el GPS tiene un error de varios metros: sirve para ubicar la zona, no el estante exacto.
 - **La base de datos no es accesible desde el navegador.** Toda la lectura y escritura pasa por el servidor de la app (Server Actions de Next.js), que usa una llave secreta que nunca llega al celular. Las tablas tienen Row Level Security activado sin políticas públicas.
-- **Se valida dos veces.** La app revisa los datos en pantalla para dar avisos claros, y el servidor los vuelve a revisar antes de guardar (nunca se confía en lo que manda el navegador). La base, además, tiene sus propias restricciones (códigos únicos, cantidades no negativas).
-- **Pensada para inventarios grandes.** El Excel se guarda en tandas de 500 ítems y las lecturas se paginan (Supabase entrega hasta 1000 filas por consulta), para que nada quede cortado sin aviso.
+- **Se valida dos veces.** La app revisa los datos en pantalla para dar avisos claros, y el servidor los vuelve a revisar antes de guardar (nunca se confía en lo que manda el navegador). La base, además, tiene sus propias restricciones (artículo + lote únicos, tarjetas únicas, cantidades no negativas).
+- **Pensada para inventarios grandes.** Probada para decenas de miles de filas de stock: el Excel se guarda en tandas de 500 filas, las lecturas se paginan (Supabase entrega hasta 1000 filas por consulta) y las tablas muestran lo buscado en vez de todo junto.
 - **Formato local.** Acepta coma decimal (`1975,5`) y muestra números y horas con formato argentino.
 
 ## Tecnologías
@@ -52,21 +55,21 @@ Tipos de ítem: materia prima, en proceso y producto terminado.
 src/
 ├── app/
 │   ├── page.tsx              Inicio
-│   ├── carga/                Carga de ítems desde Excel (+ acción de servidor)
-│   ├── conteo/               Conteo con cámara o teclado (+ acciones de servidor)
+│   ├── carga/                Carga de stock desde Excel (+ acciones de servidor)
+│   ├── conteo/               Conteo por tarjeta, anulación y GPS (+ acciones de servidor)
 │   ├── diferencias/          Tabla de diferencias
 │   ├── exportar/             Descarga del Excel
 │   └── etiquetas/            Etiquetas QR imprimibles
 ├── components/               Lector de cámara, QR, campo de umbral
 └── lib/
-    ├── items.ts              Tipos y validación de ítems (Excel)
+    ├── stock.ts              Tipos y validación del stock (Excel)
     ├── diferencias.ts        Cálculo de diferencias y reconteo
-    ├── resultados.ts         Lectura paginada de ítems y conteos (servidor)
+    ├── resultados.ts         Lectura paginada de stock y conteos (servidor)
     ├── exportarExcel.ts      Armado del Excel de resultados
     └── supabase-servidor.ts  Conexión a Supabase (solo servidor)
-supabase/esquema.sql          Tablas, restricciones y permisos
+supabase/esquema.sql          Tablas, restricciones, permisos y búsqueda por etiqueta
 scripts/                      Generador del Excel de ejemplo
-public/ejemplo-items.xlsx     Excel de ejemplo con 24 ítems inventados
+public/ejemplo-stock.xlsx     Excel de ejemplo con stock inventado (formato de export de ERP)
 ```
 
 ## Cómo correrlo en tu compu
@@ -94,7 +97,7 @@ public/ejemplo-items.xlsx     Excel de ejemplo con 24 ítems inventados
    npm run dev
    ```
 
-   y abrí [http://localhost:3000](http://localhost:3000). En **Carga de ítems** podés descargar y subir el Excel de ejemplo.
+   y abrí [http://localhost:3000](http://localhost:3000). En **Carga de stock** podés descargar y subir el Excel de ejemplo.
 
 ### Probar la cámara desde el celular
 
@@ -113,20 +116,29 @@ Los navegadores solo permiten usar la cámara en conexiones seguras (https). Par
 2. Agregá `IP_LOCAL=192.168.0.10` a `.env.local` y corré `npm run dev:celular`.
 3. Desde el celular (en la misma red WiFi) abrí `https://192.168.0.10:3000` y aceptá el aviso de certificado.
 
+### Usar la colectora (Zebra / Honeywell)
+
+Abrí la app en el navegador de la colectora y configurá el lector para que funcione como teclado y mande **Enter** al final de cada lectura:
+
+- **Zebra:** app *DataWedge* → perfil del navegador → *Keystroke output* activado, con sufijo *Enter*.
+- **Honeywell:** *Settings → Scanner settings* → modo *Keyboard wedge*, con sufijo *Enter*.
+
+Con eso, al escanear la etiqueta la app busca el artículo sola y el cursor pasa a la cantidad.
+
 ### Otros comandos
 
 | Comando | Qué hace |
 |---|---|
 | `npm run build` | Compila la app para producción |
 | `npm run lint` | Revisa el estilo del código |
-| `npm run generar-ejemplo` | Regenera `public/ejemplo-items.xlsx` con datos inventados |
+| `npm run generar-ejemplo` | Regenera `public/ejemplo-stock.xlsx` con datos inventados |
 
 ## Próximos pasos
 
 - Equipos de conteo asignados por zona.
 - Avance del inventario en tiempo real.
 - Doble conteo a ciegas (dos personas cuentan sin ver el resultado de la otra).
-- Inicio de sesión para identificar a cada contador.
+- Inicio de sesión por legajo, para que solo el personal de la planta pueda cargar y anular conteos.
 
 ## Autor
 

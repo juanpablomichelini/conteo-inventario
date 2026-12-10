@@ -15,8 +15,8 @@ export default function Diferencias() {
         </Link>
         <h1 className="text-3xl font-bold tracking-tight">Diferencias</h1>
         <p className="text-zinc-600 dark:text-zinc-400">
-          Stock del sistema contra lo contado (suma de todos los conteos de
-          cada ítem).
+          Stock del sistema contra lo contado, por artículo y lote (suma de
+          los conteos activos; los anulados no cuentan).
         </p>
       </header>
 
@@ -46,9 +46,9 @@ async function Datos() {
   if (filas.length === 0) {
     return (
       <p>
-        Todavía no hay ítems cargados.{" "}
+        Todavía no hay stock cargado ni conteos.{" "}
         <Link href="/carga" className="underline">
-          Cargalos desde un Excel
+          Cargá el stock desde un Excel
         </Link>
         .
       </p>

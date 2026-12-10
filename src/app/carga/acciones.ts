@@ -1,38 +1,41 @@
 "use server";
 
-import { NOMBRE_TIPO, validarFilas, type Item } from "@/lib/items";
+import { validarFilas, type FilaStock } from "@/lib/stock";
 import { crearClienteSupabase } from "@/lib/supabase-servidor";
 
 export type ResultadoGuardado =
   | { ok: true; guardados: number; totalEnBase: number }
   | { ok: false; error: string };
 
+export type ResultadoBorrado = { ok: true } | { ok: false; error: string };
+
 const MAXIMO_POR_ENVIO = 1000;
+const ERROR_BASE = "No se pudo guardar en la base de datos. Probá de nuevo en un rato.";
 
 /**
- * Guarda (o actualiza, si el código ya existe) un grupo de ítems.
+ * Guarda (o actualiza, si el artículo y lote ya existen) un grupo de filas de stock.
  * Vuelve a validar todo: nunca se confía en lo que manda el navegador.
  */
-export async function guardarItems(items: Item[]): Promise<ResultadoGuardado> {
-  if (!Array.isArray(items) || items.length === 0) {
-    return { ok: false, error: "No hay ítems para guardar." };
+export async function guardarStock(filas: FilaStock[]): Promise<ResultadoGuardado> {
+  if (!Array.isArray(filas) || filas.length === 0) {
+    return { ok: false, error: "No hay filas para guardar." };
   }
-  if (items.length > MAXIMO_POR_ENVIO) {
-    return { ok: false, error: "Demasiados ítems en un solo envío." };
+  if (filas.length > MAXIMO_POR_ENVIO) {
+    return { ok: false, error: "Demasiadas filas en un solo envío." };
   }
 
   // Se reusa la misma validación del Excel, armando filas con los nombres de columna.
   const revision = validarFilas(
-    items.map((item) => ({
-      Código: item?.codigo,
-      Descripción: item?.descripcion,
-      Tipo: NOMBRE_TIPO[item?.tipo] ?? item?.tipo,
-      Unidad: item?.unidad,
-      Ubicación: item?.ubicacion,
-      "Stock sistema": item?.stockSistema,
+    filas.map((f) => ({
+      Artículo: f?.articulo,
+      Lote: f?.lote,
+      Descripción: f?.descripcion,
+      Unidad: f?.unidad,
+      Ubicación: f?.ubicacion,
+      "Stock sistema": f?.stockSistema,
     })),
   );
-  if (revision.errores.length > 0 || revision.items.length !== items.length) {
+  if (revision.errores.length > 0 || revision.filas.length !== filas.length) {
     return { ok: false, error: "Los datos recibidos no son válidos." };
   }
 
@@ -40,31 +43,44 @@ export async function guardarItems(items: Item[]): Promise<ResultadoGuardado> {
     const supabase = crearClienteSupabase();
     const ahora = new Date().toISOString();
 
-    const { error } = await supabase.from("items").upsert(
-      revision.items.map((item) => ({
-        codigo: item.codigo,
-        descripcion: item.descripcion,
-        tipo: item.tipo,
-        unidad: item.unidad,
-        ubicacion: item.ubicacion,
-        stock_sistema: item.stockSistema,
+    const { error } = await supabase.from("stock").upsert(
+      revision.filas.map((f) => ({
+        articulo: f.articulo,
+        lote: f.lote,
+        descripcion: f.descripcion || null,
+        unidad: f.unidad || null,
+        ubicacion: f.ubicacion || null,
+        stock_sistema: f.stockSistema,
         actualizado_en: ahora,
       })),
-      { onConflict: "codigo" },
+      { onConflict: "articulo,lote" },
     );
     if (error) throw new Error(error.message);
 
     const { count, error: errorConteo } = await supabase
-      .from("items")
+      .from("stock")
       .select("*", { count: "exact", head: true });
     if (errorConteo) throw new Error(errorConteo.message);
 
-    return { ok: true, guardados: revision.items.length, totalEnBase: count ?? 0 };
+    return { ok: true, guardados: revision.filas.length, totalEnBase: count ?? 0 };
   } catch (e) {
-    console.error("Error al guardar ítems:", e);
-    return {
-      ok: false,
-      error: "No se pudo guardar en la base de datos. Probá de nuevo en un rato.",
-    };
+    console.error("Error al guardar stock:", e);
+    return { ok: false, error: ERROR_BASE };
+  }
+}
+
+/**
+ * Borra todo el stock cargado (no toca los conteos).
+ * Se usa para reemplazar el stock por un export nuevo del sistema.
+ */
+export async function borrarStock(): Promise<ResultadoBorrado> {
+  try {
+    const supabase = crearClienteSupabase();
+    const { error } = await supabase.from("stock").delete().gte("id", 0);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  } catch (e) {
+    console.error("Error al borrar stock:", e);
+    return { ok: false, error: "No se pudo borrar el stock anterior. No se cargó nada." };
   }
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { UMBRAL_POR_DEFECTO } from "./diferencias";
-import { aNumero } from "./items";
+import { aNumero } from "./stock";
 
 const CLAVE = "conteo-inventario:umbral";
 

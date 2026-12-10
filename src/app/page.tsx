@@ -2,18 +2,18 @@ import Link from "next/link";
 
 const pantallas = [
   {
-    titulo: "Carga de ítems",
-    detalle: "Subir el listado desde un Excel",
+    titulo: "Carga de stock",
+    detalle: "Subir el stock del sistema (artículo + lote) desde Excel",
     href: "/carga",
   },
   {
     titulo: "Conteo",
-    detalle: "Escanear o escribir el código y cargar la cantidad",
+    detalle: "Tarjeta, etiqueta, lote y cantidad, con ubicación GPS",
     href: "/conteo",
   },
   {
     titulo: "Diferencias",
-    detalle: "Comparar lo contado con el stock del sistema",
+    detalle: "Comparar lo contado con el stock y ver qué recontar",
     href: "/diferencias",
   },
   {
@@ -70,7 +70,7 @@ export default function Inicio() {
         href="/etiquetas"
         className="text-center text-zinc-600 underline dark:text-zinc-400"
       >
-        Ver e imprimir etiquetas QR de los ítems
+        Ver e imprimir etiquetas QR
       </Link>
     </main>
   );

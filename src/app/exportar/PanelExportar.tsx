@@ -38,9 +38,9 @@ export default function PanelExportar({
   if (filas.length === 0) {
     return (
       <p>
-        Todavía no hay ítems cargados.{" "}
+        Todavía no hay stock cargado ni conteos.{" "}
         <Link href="/carga" className="underline">
-          Cargalos desde un Excel
+          Cargá el stock desde un Excel
         </Link>
         .
       </p>
@@ -52,11 +52,12 @@ export default function PanelExportar({
       <CampoUmbral texto={umbral.texto} valido={umbral.valido} onCambiar={umbral.cambiar} />
 
       <ul className="flex flex-col divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-        <Renglon texto="Ítems" valor={resumen.total} />
+        <Renglon texto="Artículo + lote" valor={resumen.total} />
         <Renglon texto="Contados" valor={resumen.contados} />
         <Renglon texto="Sin contar" valor={resumen.sinContar} />
         <Renglon texto="Para reconteo" valor={resumen.reconteo} />
-        <Renglon texto="Conteos registrados" valor={conteos.length} />
+        <Renglon texto="No están en el sistema" valor={resumen.fueraSistema} />
+        <Renglon texto="Conteos registrados (con anulados)" valor={conteos.length} />
       </ul>
 
       <button
@@ -85,7 +86,7 @@ function Renglon({ texto, valor }: { texto: string; valor: number }) {
   return (
     <li className="flex justify-between px-4 py-3">
       <span>{texto}</span>
-      <strong className="tabular-nums">{valor}</strong>
+      <strong className="tabular-nums">{valor.toLocaleString("es-AR")}</strong>
     </li>
   );
 }
