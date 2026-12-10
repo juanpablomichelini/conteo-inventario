@@ -47,7 +47,7 @@ Esta app reemplaza la planilla en papel: el conteo queda registrado en el moment
 - [Supabase](https://supabase.com) (PostgreSQL) como base de datos
 - [SheetJS](https://sheetjs.com) para leer y escribir Excel
 - [ZXing](https://github.com/zxing-js/library) para leer códigos de barras/QR con la cámara y generar los QR
-- [Vercel](https://vercel.com) para publicar la app
+- [Vercel](https://vercel.com) para publicar la app (cada cambio que se sube a GitHub se publica solo)
 
 ## Estructura
 
