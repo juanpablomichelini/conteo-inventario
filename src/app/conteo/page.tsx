@@ -186,7 +186,7 @@ export default function Conteo() {
       setUbicacion(r.lotes.find((l) => l.lote === lote)?.ubicacion ?? r.lotes[0]?.ubicacion ?? "");
       if (r.unidad) setUnidad(r.unidad);
     } else {
-      setArticuloManual(r.textoLeido.toUpperCase());
+      setArticuloManual(r.articuloSugerido.toUpperCase());
       setLoteElegido(OTRO_LOTE);
       setUbicacion("");
     }

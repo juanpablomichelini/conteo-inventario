@@ -24,7 +24,8 @@ export type ArticuloEncontrado =
   | {
       enSistema: false;
       /** Lo que se leyó, para usarlo como artículo si corresponde. */
-      textoLeido: string;
+      /** Lo que se sugiere como artículo para cargarlo a mano. */
+      articuloSugerido: string;
     };
 
 export type ResultadoBusqueda =
@@ -99,34 +100,81 @@ function limpiar(valor: unknown, largo = LARGO_MAXIMO) {
  * Acepta el código del artículo solo, o el texto completo de la etiqueta
  * (artículo + lote + otros datos pegados): en ese caso deduce el lote.
  */
+/**
+ * Las etiquetas de la planta traen el QR en dos formatos:
+ *  - Todo pegado: artículo + lote + fecha (ej. "AB-123" + "4567-1-2:1" + "20-11-2026_19:37").
+ *  - Separado por comas: artículo, OF, lote, cliente, cantidad... (ej. "AB-123,,9001,4567,CLIENTE,,250,").
+ * También se puede escribir el artículo a mano. La cantidad nunca se toma del QR: la pone el operario.
+ */
+function partesDelTexto(texto: string): string[] {
+  if (!texto.includes(",")) return [texto];
+  return texto
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+}
+
+/** Busca en las partes del texto cuál es el lote, entre los lotes que tiene el artículo. */
+function detectarLote(partes: string[], filas: FilaStockDb[]): string | null {
+  const lotes = filas.filter((f) => f.lote !== SIN_LOTE);
+  const mayus = (t: string) => t.toUpperCase();
+  const masLargo = (lista: FilaStockDb[]) =>
+    lista.sort((a, b) => b.lote.length - a.lote.length)[0]?.lote ?? null;
+
+  // 1) Formato pegado: el texto empieza con artículo + lote.
+  const pegado = masLargo(
+    lotes.filter((f) => mayus(partes[0]).startsWith(mayus(f.articulo + f.lote))),
+  );
+  if (pegado) return pegado;
+
+  // 2) Formato con comas: alguna parte es exactamente el lote...
+  const exacto = lotes.find((f) => partes.some((p) => mayus(p) === mayus(f.lote)));
+  if (exacto) return exacto.lote;
+
+  // ...o es el número de lote sin las sub-partidas ("4567" para "4567-1-2:1"), si hay uno solo así.
+  const porNumero = lotes.filter((f) =>
+    partes.some((p) => /^\d{3,}$/.test(p) && mayus(f.lote).startsWith(p + "-")),
+  );
+  if (porNumero.length === 1) return porNumero[0].lote;
+
+  // Si el artículo tiene un solo lote, es ese.
+  return filas.length === 1 ? filas[0].lote : null;
+}
+
 export async function buscarEtiqueta(textoIngresado: string): Promise<ResultadoBusqueda> {
   const textoLeido = limpiar(textoIngresado, 300);
   if (!textoLeido) return { ok: false, error: "Escaneá o escribí un código." };
+  const partes = partesDelTexto(textoLeido);
+  if (partes.length === 0) return { ok: false, error: "Escaneá o escribí un código." };
 
   try {
     const supabase = crearClienteSupabase();
-    const { data, error } = await supabase.rpc("buscar_stock_por_etiqueta", {
-      texto: textoLeido,
-    });
-    if (error) throw new Error(error.message);
 
-    const candidatos = (data ?? []) as FilaStockDb[];
+    // Prueba cada parte del texto (en el formato con comas el artículo suele ser la primera).
+    let candidatos: FilaStockDb[] = [];
+    let parteArticulo = partes[0];
+    for (const parte of partes) {
+      const { data, error } = await supabase.rpc("buscar_stock_por_etiqueta", { texto: parte });
+      if (error) throw new Error(error.message);
+      if (data && data.length > 0) {
+        candidatos = data as FilaStockDb[];
+        parteArticulo = parte;
+        break;
+      }
+    }
+
     if (candidatos.length === 0) {
-      return { ok: true, resultado: { enSistema: false, textoLeido } };
+      return { ok: true, resultado: { enSistema: false, articuloSugerido: partes[0] } };
     }
 
     // Vienen ordenados del artículo más largo al más corto: el primero es el mejor.
     const articulo = candidatos[0].articulo;
     const filas = candidatos.filter((f) => f.articulo === articulo);
-
-    // El lote es el más largo que, pegado al artículo, coincide con el principio del texto.
-    const textoMayus = textoLeido.toUpperCase();
-    const loteDetectado =
-      filas
-        .filter((f) => f.lote !== SIN_LOTE)
-        .filter((f) => textoMayus.startsWith((f.articulo + f.lote).toUpperCase()))
-        .sort((a, b) => b.lote.length - a.lote.length)[0]?.lote ??
-      (filas.length === 1 ? filas[0].lote : null);
+    const loteDetectado = detectarLote(
+      [parteArticulo, ...partes.filter((p) => p !== parteArticulo)],
+      filas,
+    );
 
     // Lo ya contado (solo conteos activos) de cada lote de este artículo.
     const { data: conteos, error: errorConteos } = await supabase
