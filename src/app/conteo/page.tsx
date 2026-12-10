@@ -83,7 +83,6 @@ export default function Conteo() {
   const [loteOtro, setLoteOtro] = useState("");
   const [cantidad, setCantidad] = useState("");
   const [unidad, setUnidad] = useState("pcs");
-  const [ubicacion, setUbicacion] = useState("");
   const [observaciones, setObservaciones] = useState("");
 
   const [gps, setGps] = useState<EstadoGps>({ fase: "esperando" });
@@ -185,13 +184,11 @@ export default function Conteo() {
       const lote = r.loteDetectado ?? (r.loteLeido ? OTRO_LOTE : "");
       setLoteElegido(lote);
       if (lote === OTRO_LOTE) setLoteOtro(r.loteLeido ?? "");
-      setUbicacion(r.lotes.find((l) => l.lote === lote)?.ubicacion ?? r.lotes[0]?.ubicacion ?? "");
       if (r.unidad) setUnidad(r.unidad);
     } else {
       setArticuloManual(r.articuloSugerido.toUpperCase());
       setLoteElegido(OTRO_LOTE);
       setLoteOtro(r.loteLeido ?? "");
-      setUbicacion("");
     }
     setEncontrado(r);
   }
@@ -226,7 +223,6 @@ export default function Conteo() {
       qrEtiqueta: qrLeido,
       cantidad,
       unidad,
-      ubicacion,
       legajo,
       observaciones,
       idDispositivo,
@@ -453,10 +449,7 @@ export default function Conteo() {
                       type="radio"
                       name="lote"
                       checked={loteElegido === l.lote}
-                      onChange={() => {
-                        setLoteElegido(l.lote);
-                        setUbicacion(l.ubicacion);
-                      }}
+                      onChange={() => setLoteElegido(l.lote)}
                       className="size-5"
                     />
                     <span className="font-mono">{l.lote === SIN_LOTE ? "Sin lote" : l.lote}</span>
@@ -530,17 +523,6 @@ export default function Conteo() {
               </select>
             </label>
           </div>
-
-          <label className="flex flex-col gap-1">
-            <span className={estiloEtiqueta}>Ubicación (opcional)</span>
-            <input
-              value={ubicacion}
-              onChange={(e) => setUbicacion(e.target.value)}
-              autoComplete="off"
-              maxLength={120}
-              className={estiloCampo}
-            />
-          </label>
 
           <label className="flex flex-col gap-1">
             <span className={estiloEtiqueta}>Observaciones (opcional)</span>

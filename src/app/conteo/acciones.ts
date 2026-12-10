@@ -250,7 +250,6 @@ export type DatosConteo = {
   qrEtiqueta: string;
   cantidad: string;
   unidad: string;
-  ubicacion: string;
   legajo: string;
   observaciones: string;
   idDispositivo: string;
@@ -297,7 +296,11 @@ export async function registrarConteo(datos: DatosConteo): Promise<ResultadoCont
         qr_etiqueta: limpiar(datos?.qrEtiqueta, 300) || null,
         cantidad,
         unidad,
-        ubicacion: limpiar(datos?.ubicacion) || null,
+        // La ubicación son las coordenadas del escaneo (si el celular las dio).
+        ubicacion:
+          latitud !== null && longitud !== null
+            ? `${latitud.toFixed(6)}, ${longitud.toFixed(6)}`
+            : null,
         legajo,
         observaciones: limpiar(datos?.observaciones, 500) || null,
         id_dispositivo: limpiar(datos?.idDispositivo, 64) || null,
