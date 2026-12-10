@@ -20,12 +20,16 @@ export type ArticuloEncontrado =
       lotes: LoteEncontrado[];
       /** Lote que venía en la etiqueta (null si no se pudo deducir). */
       loteDetectado: string | null;
+      /** Lote leído de la etiqueta aunque no esté en el stock (para cargarlo como "otro lote"). */
+      loteLeido: string | null;
     }
   | {
       enSistema: false;
       /** Lo que se leyó, para usarlo como artículo si corresponde. */
       /** Lo que se sugiere como artículo para cargarlo a mano. */
       articuloSugerido: string;
+      /** Lote leído de la etiqueta, si se pudo separar del artículo. */
+      loteLeido: string | null;
     };
 
 export type ResultadoBusqueda =
@@ -115,6 +119,17 @@ function partesDelTexto(texto: string): string[] {
     .slice(0, 10);
 }
 
+/**
+ * Separa artículo y lote de una etiqueta con formato pegado, sin mirar el stock:
+ * "RE123456789R" + "38440-4-10" + "20-11-2026_19:18" → artículo "RE123456789R", lote "38440-4-10".
+ * Los lotes de la planta son un número de 5 cifras seguido de sub-partidas ("38440-4-10", "37647-1-2:00").
+ */
+function separarEtiquetaPegada(texto: string): { articulo: string; lote: string } | null {
+  const sinFecha = texto.replace(/\d{2}-\d{2}-\d{4}_\d{2}:\d{2}(:\d{2})?$/, "");
+  const partes = sinFecha.match(/^(.+?)(\d{5}-\d+-\d+(?::\d+)?)$/);
+  return partes ? { articulo: partes[1], lote: partes[2] } : null;
+}
+
 /** Busca en las partes del texto cuál es el lote, entre los lotes que tiene el artículo. */
 function detectarLote(partes: string[], filas: FilaStockDb[]): string | null {
   const lotes = filas.filter((f) => f.lote !== SIN_LOTE);
@@ -164,8 +179,17 @@ export async function buscarEtiqueta(textoIngresado: string): Promise<ResultadoB
       }
     }
 
+    const separada = partes.length === 1 ? separarEtiquetaPegada(partes[0]) : null;
+
     if (candidatos.length === 0) {
-      return { ok: true, resultado: { enSistema: false, articuloSugerido: partes[0] } };
+      return {
+        ok: true,
+        resultado: {
+          enSistema: false,
+          articuloSugerido: separada?.articulo ?? partes[0],
+          loteLeido: separada?.lote ?? null,
+        },
+      };
     }
 
     // Vienen ordenados del artículo más largo al más corto: el primero es el mejor.
@@ -200,6 +224,11 @@ export async function buscarEtiqueta(textoIngresado: string): Promise<ResultadoB
         descripcion: conDatos("descripcion"),
         unidad: conDatos("unidad"),
         loteDetectado,
+        // Solo sirve si el lote de la etiqueta no está en el stock de este artículo.
+        loteLeido:
+          separada && separada.articulo.toUpperCase() === articulo.toUpperCase()
+            ? separada.lote
+            : null,
         lotes: filas.map((f) => ({
           lote: f.lote,
           stockSistema: Number(f.stock_sistema),

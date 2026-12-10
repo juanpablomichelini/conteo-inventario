@@ -181,13 +181,16 @@ export default function Conteo() {
     setObservaciones("");
     setLoteOtro("");
     if (r.enSistema) {
-      const lote = r.loteDetectado ?? "";
+      // Lote de la etiqueta que el sistema no tiene: se propone como "otro lote".
+      const lote = r.loteDetectado ?? (r.loteLeido ? OTRO_LOTE : "");
       setLoteElegido(lote);
+      if (lote === OTRO_LOTE) setLoteOtro(r.loteLeido ?? "");
       setUbicacion(r.lotes.find((l) => l.lote === lote)?.ubicacion ?? r.lotes[0]?.ubicacion ?? "");
       if (r.unidad) setUnidad(r.unidad);
     } else {
       setArticuloManual(r.articuloSugerido.toUpperCase());
       setLoteElegido(OTRO_LOTE);
+      setLoteOtro(r.loteLeido ?? "");
       setUbicacion("");
     }
     setEncontrado(r);
@@ -195,7 +198,11 @@ export default function Conteo() {
 
   // Cuando aparece la ficha y el lote ya está elegido, el cursor pasa a la cantidad.
   useEffect(() => {
-    if (encontrado?.enSistema && encontrado.loteDetectado) campoCantidad.current?.focus();
+    if (!encontrado) return;
+    const loteConocido = encontrado.enSistema
+      ? encontrado.loteDetectado ?? encontrado.loteLeido
+      : encontrado.loteLeido;
+    if (loteConocido) campoCantidad.current?.focus();
   }, [encontrado]);
 
   async function alGuardar(evento: React.FormEvent) {
