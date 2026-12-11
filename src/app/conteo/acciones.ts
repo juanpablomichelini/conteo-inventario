@@ -101,7 +101,7 @@ function coordenada(valor: unknown, limite: number): number | null {
 /** Todos los códigos del maestro de artículos, para sugerirlos mientras se escribe. */
 export async function maestroDeArticulos(): Promise<string[] | null> {
   try {
-    const supabase = crearClienteSupabase();
+    const supabase = await crearClienteSupabase();
     const articulos: string[] = [];
     for (let desde = 0; ; desde += POR_PAGINA) {
       const { data, error } = await supabase
@@ -124,7 +124,7 @@ export async function maestroDeArticulos(): Promise<string[] | null> {
 export async function tarjetaOcupada(tarjeta: number): Promise<boolean | null> {
   if (!Number.isInteger(tarjeta) || tarjeta <= 0) return null;
   try {
-    const supabase = crearClienteSupabase();
+    const supabase = await crearClienteSupabase();
     const { count, error } = await supabase
       .from("conteos")
       .select("id", { count: "exact", head: true })
@@ -178,7 +178,7 @@ export async function guardarCarga(datos: DatosCarga): Promise<ResultadoCarga> {
   if (!legajo) return mal("Falta el legajo.");
 
   try {
-    const supabase = crearClienteSupabase();
+    const supabase = await crearClienteSupabase();
 
     // ¿Ya había llegado? (por ejemplo, se guardó pero se cortó la señal antes de la respuesta)
     const previa = await supabase
@@ -238,7 +238,7 @@ export async function anularCarga(datos: {
   if (!motivo) return { ok: false, error: "Escribí el motivo." };
 
   try {
-    const supabase = crearClienteSupabase();
+    const supabase = await crearClienteSupabase();
     const { data, error } = await supabase
       .from("conteos")
       .update({
@@ -264,7 +264,7 @@ export async function misCargas(idDispositivo: string): Promise<Carga[] | null> 
   const id = limpiar(idDispositivo, 64);
   if (!id) return [];
   try {
-    const supabase = crearClienteSupabase();
+    const supabase = await crearClienteSupabase();
     const { data, error } = await supabase
       .from("conteos")
       .select(COLUMNAS_CARGA)

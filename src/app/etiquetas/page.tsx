@@ -58,7 +58,7 @@ async function ListaDeEtiquetas({ searchParams }: Props) {
   let filas: Fila[];
   let total = 0;
   try {
-    const supabase = crearClienteSupabase();
+    const supabase = await crearClienteSupabase();
     let consulta = supabase
       .from("stock")
       .select("articulo, lote, descripcion, ubicacion", { count: "exact" })

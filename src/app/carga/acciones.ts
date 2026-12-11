@@ -40,7 +40,7 @@ export async function guardarStock(filas: FilaStock[]): Promise<ResultadoGuardad
   }
 
   try {
-    const supabase = crearClienteSupabase();
+    const supabase = await crearClienteSupabase();
     const ahora = new Date().toISOString();
 
     const { error } = await supabase.from("stock").upsert(
@@ -75,7 +75,7 @@ export async function guardarStock(filas: FilaStock[]): Promise<ResultadoGuardad
  */
 export async function borrarStock(): Promise<ResultadoBorrado> {
   try {
-    const supabase = crearClienteSupabase();
+    const supabase = await crearClienteSupabase();
     const { error } = await supabase.from("stock").delete().gte("id", 0);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -101,7 +101,7 @@ export async function guardarArticulos(lista: string[]): Promise<ResultadoBorrad
     ),
   ];
   try {
-    const supabase = crearClienteSupabase();
+    const supabase = await crearClienteSupabase();
     const { error } = await supabase
       .from("articulos")
       .upsert(

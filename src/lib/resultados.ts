@@ -8,7 +8,7 @@ const FILAS_POR_PAGINA = 1000; // máximo que entrega Supabase por consulta
 
 /** Lee una tabla completa de a páginas, para no quedarse en las primeras 1000 filas. */
 async function leerTodo<T>(tabla: string, columnas: string, ordenarPor: string): Promise<T[]> {
-  const supabase = crearClienteSupabase();
+  const supabase = await crearClienteSupabase();
   const todas: T[] = [];
   for (let desde = 0; ; desde += FILAS_POR_PAGINA) {
     const { data, error } = await supabase

@@ -3,8 +3,19 @@
 // desde código que corre en el navegador, así la llave secreta nunca se filtra.
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
+import { COOKIE_ACCESO, cookieValida, modoPrivado } from "./acceso";
 
-export function crearClienteSupabase() {
+/**
+ * Abre la conexión a la base. En la versión privada, antes verifica que quien
+ * pide los datos haya ingresado la clave (segunda barrera, además de proxy.ts).
+ */
+export async function crearClienteSupabase() {
+  if (modoPrivado()) {
+    const cookie = (await cookies()).get(COOKIE_ACCESO)?.value;
+    if (!(await cookieValida(cookie))) throw new Error("Acceso no autorizado.");
+  }
+
   const url = process.env.SUPABASE_URL;
   const llaveSecreta = process.env.SUPABASE_SECRET_KEY;
 
