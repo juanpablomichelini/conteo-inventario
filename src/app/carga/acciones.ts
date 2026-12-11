@@ -84,3 +84,34 @@ export async function borrarStock(): Promise<ResultadoBorrado> {
     return { ok: false, error: "No se pudo borrar el stock anterior. No se cargó nada." };
   }
 }
+
+const MAXIMO_ARTICULOS_POR_ENVIO = 1000;
+
+/** Agrega códigos al maestro de artículos (los que ya estaban no se tocan). */
+export async function guardarArticulos(lista: string[]): Promise<ResultadoBorrado> {
+  if (!Array.isArray(lista) || lista.length === 0) return { ok: true };
+  if (lista.length > MAXIMO_ARTICULOS_POR_ENVIO) {
+    return { ok: false, error: "Demasiados artículos en un solo envío." };
+  }
+  const articulos = [
+    ...new Set(
+      lista
+        .map((a) => String(a ?? "").trim().toUpperCase())
+        .filter((a) => a.length > 0 && a.length <= 120),
+    ),
+  ];
+  try {
+    const supabase = crearClienteSupabase();
+    const { error } = await supabase
+      .from("articulos")
+      .upsert(
+        articulos.map((articulo) => ({ articulo })),
+        { onConflict: "articulo", ignoreDuplicates: true },
+      );
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  } catch (e) {
+    console.error("Error al guardar artículos:", e);
+    return { ok: false, error: "No se pudo guardar el maestro de artículos. Probá de nuevo." };
+  }
+}

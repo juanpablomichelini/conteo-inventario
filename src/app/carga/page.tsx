@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { validarFilas, type ResultadoValidacion } from "@/lib/stock";
-import { borrarStock, guardarStock } from "./acciones";
+import { normalizar, validarFilas, type ResultadoValidacion } from "@/lib/stock";
+import { borrarStock, guardarArticulos, guardarStock } from "./acciones";
 
 const FILAS_POR_ENVIO = 500;
+const ARTICULOS_POR_ENVIO = 1000;
 const FILAS_EN_VISTA_PREVIA = 100;
 const ERRORES_A_MOSTRAR = 50;
 
@@ -17,6 +18,23 @@ type EstadoGuardado =
 
 const formatoNumero = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 3 });
 
+/**
+ * Códigos de la hoja del maestro de artículos (por ejemplo "ArticulosMaestro"), si el Excel la trae.
+ * Toma la columna Artículo (o Código).
+ */
+function articulosDeLaHojaMaestro(
+  hojas: Record<string, Record<string, unknown>[]>,
+): string[] {
+  const nombre = Object.keys(hojas).find((n) => normalizar(n).replace(/ /g, "").includes("maestro"));
+  if (!nombre) return [];
+  const filas = hojas[nombre];
+  const columna = Object.keys(filas[0] ?? {}).find((c) =>
+    ["articulo", "codigo", "codigo de articulo"].includes(normalizar(c)),
+  );
+  if (!columna) return [];
+  return filas.map((f) => String(f[columna] ?? "").trim()).filter(Boolean);
+}
+
 export default function CargaDeStock() {
   const [nombreArchivo, setNombreArchivo] = useState<string | null>(null);
   const [resultado, setResultado] = useState<ResultadoValidacion | null>(null);
@@ -24,6 +42,8 @@ export default function CargaDeStock() {
   const [leyendo, setLeyendo] = useState(false);
   const [reemplazar, setReemplazar] = useState(false);
   const [guardado, setGuardado] = useState<EstadoGuardado>({ fase: "inicial" });
+  /** Todos los artículos (del stock y de la hoja maestro), sin repetir. */
+  const [maestro, setMaestro] = useState<string[]>([]);
 
   async function alGuardar() {
     if (!resultado) return;
@@ -57,6 +77,14 @@ export default function CargaDeStock() {
         }
         totalEnBase = respuesta.totalEnBase;
       }
+      // El maestro de artículos sirve para sugerir el artículo en la colectora.
+      for (let desde = 0; desde < maestro.length; desde += ARTICULOS_POR_ENVIO) {
+        const respuesta = await guardarArticulos(maestro.slice(desde, desde + ARTICULOS_POR_ENVIO));
+        if (!respuesta.ok) {
+          setGuardado({ fase: "error", mensaje: respuesta.error });
+          return;
+        }
+      }
     } catch {
       setGuardado({
         fase: "error",
@@ -75,6 +103,7 @@ export default function CargaDeStock() {
 
     setNombreArchivo(archivo.name);
     setResultado(null);
+    setMaestro([]);
     setErrorLectura(null);
     setGuardado({ fase: "inicial" });
     setLeyendo(true);
@@ -90,7 +119,19 @@ export default function CargaDeStock() {
       if (filas.length === 0) {
         setErrorLectura("El archivo no tiene filas con datos.");
       } else {
-        setResultado(validarFilas(filas));
+        const revision = validarFilas(filas);
+        const hojas = Object.fromEntries(
+          libro.SheetNames.slice(1).map((n) => [
+            n,
+            XLSX.utils.sheet_to_json<Record<string, unknown>>(libro.Sheets[n], { defval: "" }),
+          ]),
+        );
+        const todos = [
+          ...revision.filas.map((f) => f.articulo),
+          ...articulosDeLaHojaMaestro(hojas),
+        ].map((a) => a.toUpperCase());
+        setMaestro([...new Set(todos)].sort());
+        setResultado(revision);
       }
     } catch {
       setErrorLectura("No se pudo leer el archivo. Revisá que sea un Excel (.xlsx o .xls) o un CSV.");
@@ -115,7 +156,8 @@ export default function CargaDeStock() {
           <strong>Artículo</strong> y <strong>Ctd Física</strong> (o Stock sistema).
           Opcionales: <strong>Nº Lote</strong>, <strong>Descripción</strong>,{" "}
           <strong>Unidad</strong> y <strong>Ubicación</strong>. Sirve el export de IFS tal
-          cual.{" "}
+          cual. Si el Excel trae una hoja <strong>ArticulosMaestro</strong>, esos artículos
+          también se cargan para sugerirlos en la colectora.{" "}
           <a href="/ejemplo-stock.xlsx" download className="underline">
             Descargar Excel de ejemplo
           </a>
@@ -150,9 +192,10 @@ export default function CargaDeStock() {
 
       {resultado && resultado.columnasFaltantes.length === 0 && (
         <>
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             <Dato titulo="Filas válidas (artículo + lote)" valor={resultado.filas.length} />
-            <Dato titulo="Artículos distintos" valor={articulosDistintos} />
+            <Dato titulo="Artículos distintos (en el stock)" valor={articulosDistintos} />
+            <Dato titulo="Artículos para el maestro" valor={maestro.length} />
             <Dato
               titulo="Filas con error"
               valor={resultado.errores.length}

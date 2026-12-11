@@ -45,7 +45,10 @@ create table if not exists public.conteos (
   estado           text not null default 'activo' check (estado in ('activo', 'anulado')),
   motivo_anulacion text,
   anulado_por      text,
-  anulado_en       timestamptz
+  anulado_en       timestamptz,
+  -- Identificador que arma la colectora al guardar. Si se guardó sin señal y se
+  -- reenvía al volver la conexión, evita que el mismo conteo entre dos veces.
+  id_local         text unique
 );
 
 -- Una tarjeta no se puede cargar dos veces (salvo que la anterior esté anulada).
@@ -57,21 +60,13 @@ create index if not exists conteos_dispositivo_idx on public.conteos (id_disposi
 alter table public.conteos enable row level security;
 grant select, insert, update, delete on public.conteos to service_role;
 
--- Busca en el stock a partir del texto de una etiqueta.
--- Las etiquetas traen el artículo y el lote pegados al principio
--- (ej: "ART-123" + "4567-1-1:2" + datos extra), así que se buscan
--- los artículos con los que empieza el texto. La app elige el más largo.
-create or replace function public.buscar_stock_por_etiqueta(texto text)
-returns setof public.stock
-language sql
-stable
-as $$
-  select *
-  from public.stock
-  where starts_with(upper(texto), upper(articulo))
-  order by length(articulo) desc, lote
-  limit 200;
-$$;
+-- Maestro de artículos: todos los códigos que existen (aunque no tengan stock).
+-- Se usa para sugerir el artículo mientras el operario lo escribe.
+create table if not exists public.articulos (
+  articulo     text primary key,
+  descripcion  text,
+  creado_en    timestamptz not null default now()
+);
 
-revoke execute on function public.buscar_stock_por_etiqueta(text) from public, anon, authenticated;
-grant execute on function public.buscar_stock_por_etiqueta(text) to service_role;
+alter table public.articulos enable row level security;
+grant select, insert, update, delete on public.articulos to service_role;

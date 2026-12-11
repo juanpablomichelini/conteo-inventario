@@ -21,8 +21,8 @@ Esta app reemplaza la planilla en papel: el conteo queda registrado en el moment
 | Pantalla | Para qué sirve |
 |---|---|
 | **Carga de stock** | Sube el stock del sistema desde Excel o CSV: **artículo + lote + cantidad** (descripción, unidad y ubicación son opcionales). Reconoce directamente las columnas del export del ERP (`Artículo`, `Nº Lote`, `Ctd Física`). Vista previa, aviso de filas con error, suma de filas repetidas y opción de reemplazar todo el stock anterior. |
-| **Conteo** (celular / colectora) | Legajo + **N° de tarjeta** + escaneo de la etiqueta. Lee los dos formatos de QR de las etiquetas de planta (artículo + lote pegados, o campos separados por comas) y **deduce artículo y lote solos**; la cantidad la pone siempre el operario; si no, muestra los lotes del artículo para elegir. Guarda cantidad, unidad, ubicación, observaciones, ID del dispositivo y **coordenadas GPS**. La tarjeta siguiente se sugiere sola. Funciona con la cámara o con el lector láser de la colectora (modo teclado). |
-| **Anulación** | Cada conteo se puede **anular** con motivo: queda registrado quién y cuándo lo anuló (no se borra). Una tarjeta anulada se puede volver a cargar. |
+| **Conteo** (colectora / celular) | App para el operario con tres secciones, como la del AppSheet: **Nueva carga**, **Mis cargas** y **Resumen**. Paso a paso numerado: (1) se escanea la **tarjeta de inventario**, (2) la **etiqueta de la pieza** (recepción, WIP o PT), (3) artículo y lote se completan solos —y si el QR no se lee, se escribe el N° de pieza y la app **sugiere los artículos del maestro**—, (4) cantidad con botones − / +, (5) unidad de medida y (6) legajo. La cantidad la pone siempre el operario. Guarda además el ID de la colectora y las **coordenadas GPS** del escaneo. |
+| **Mis cargas y anulación** | Lista de las cargas de la colectora con su detalle. Cada tarjeta se puede **anular** desde una ventana obligatoria que pide legajo y motivo: queda registrado quién y cuándo la anuló (no se borra). |
 | **Diferencias** | Por artículo + lote: stock del sistema, contado, diferencia, diferencia %, tarjetas y link 📍 al mapa del último escaneo. Marca para **reconteo** lo que supere un % configurable (5% por defecto) y muestra aparte lo que apareció en planta y **no está en el sistema**. Buscador y filtros para manejar decenas de miles de filas. |
 | **Exportar** | Excel con tres hojas: resumen, diferencias por artículo + lote y el detalle de cada conteo (tarjeta, legajo, anulaciones, GPS) para auditoría. |
 | **Etiquetas QR** | Genera etiquetas por artículo + lote (con el mismo formato de QR que el ERP), con buscador, listas para imprimir. |
@@ -31,7 +31,9 @@ Esta app reemplaza la planilla en papel: el conteo queda registrado en el moment
 
 - **"Sin contar" no es lo mismo que "contado en cero".** Un artículo + lote que nadie contó todavía no se trata como faltante: se muestra aparte, para que la diferencia refleje solo lo que realmente se contó.
 - **Un artículo + lote puede contarse varias veces.** Si la misma pieza está en dos ubicaciones, cada tarjeta se guarda por separado y la diferencia usa la suma de las tarjetas activas.
-- **Una tarjeta, un conteo.** La base no deja cargar dos veces la misma tarjeta (salvo que la anterior esté anulada): evita conteos duplicados por error.
+- **Una tarjeta, un conteo.** Al escanear una tarjeta ya cargada, la app frena la carga con una alerta en rojo. Además valida lo escaneado: si en el lugar de la tarjeta se escanea una etiqueta de pieza (o al revés), avisa.
+- **Funciona sin señal.** Cada carga se guarda primero en la colectora y se envía sola cuando hay conexión, sin duplicarse aunque se reenvíe. El maestro de artículos también queda en la colectora, así las sugerencias andan sin internet, y la pantalla abre aunque se recargue sin señal.
+- **Conteo a ciegas.** El operario no ve el stock del sistema: solo junta la información. Las diferencias las ve el supervisor.
 - **Anular en vez de borrar.** Los conteos anulados quedan con motivo, legajo y fecha, para auditoría, y no suman en las diferencias.
 - **Lo que no está en el sistema también se cuenta.** Si aparece un artículo o lote que el ERP no tiene, se registra igual y se reporta aparte.
 - **GPS para encontrar las piezas.** Cada escaneo guarda la posición y su precisión en metros. Dentro de una nave el GPS tiene un error de varios metros: sirve para ubicar la zona, no el estante exacto.
@@ -56,13 +58,14 @@ src/
 ├── app/
 │   ├── page.tsx              Inicio
 │   ├── carga/                Carga de stock desde Excel (+ acciones de servidor)
-│   ├── conteo/               Conteo por tarjeta, anulación y GPS (+ acciones de servidor)
+│   ├── conteo/               App del operario: nueva carga, mis cargas, resumen, modo sin señal
 │   ├── diferencias/          Tabla de diferencias
 │   ├── exportar/             Descarga del Excel
 │   └── etiquetas/            Etiquetas QR imprimibles
 ├── components/               Lector de cámara, QR, campo de umbral
 └── lib/
     ├── stock.ts              Tipos y validación del stock (Excel)
+    ├── etiqueta.ts           Lectura de tarjetas y etiquetas QR, sugerencias de artículos
     ├── diferencias.ts        Cálculo de diferencias y reconteo
     ├── resultados.ts         Lectura paginada de stock y conteos (servidor)
     ├── exportarExcel.ts      Armado del Excel de resultados
@@ -123,7 +126,7 @@ Abrí la app en el navegador de la colectora y configurá el lector para que fun
 - **Zebra:** app *DataWedge* → perfil del navegador → *Keystroke output* activado, con sufijo *Enter*.
 - **Honeywell:** *Settings → Scanner settings* → modo *Keyboard wedge*, con sufijo *Enter*.
 
-Con eso, al escanear la etiqueta la app busca el artículo sola y el cursor pasa a la cantidad.
+Con eso, cada lectura pasa sola al paso siguiente: tarjeta → etiqueta → cantidad. Desde Chrome conviene usar *Agregar a pantalla principal*: queda un ícono que abre directo en la carga.
 
 ### Otros comandos
 
